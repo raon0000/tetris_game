@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>테트리스</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+}
+
+/* 시작 화면 */
+#startScreen{
+    width:100vw;
+    height:100vh;
+    background:black;
+    color:white;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+}
+
+#startScreen h1{
+    color:#00ff00;
+    font-size:50px;
+}
+
+#startScreen button{
+    padding:15px 40px;
+    font-size:24px;
+    cursor:pointer;
+}
+/* 게임 화면 */
+#gamePage{
+    display:none;
+    background:#222;
+    color:white;
+    text-align:center;
+    min-height:100vh;
+}
+
+canvas{
+    background:black;
+    border:2px solid white;
+}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+    <h1>게임 시작</h1>
+
+    <button onclick="startGame()">클릭</button>
+
+    <br><br>
+
+    <button onclick="showInfo()">설명</button>
+</div>
+<div id="infoPage" style="display:none; background:white; color:black; width:100vw; height:100vh; text-align:center; padding-top:100px;">
+
+    <h1>설명</h1>
+
+    <p>
+        이 게임은 크롬북을 사용하는 학교 학생을 위해 만들었습니다.
+    </p>
+
+    <p>
+        그래서 이 게임은 키보드가 있어야 플레이가 가능합니다.
+    </p>
+
+    <button onclick="goBack()">뒤로가기</button>
+
+</div>
+<!-- 게임 화면 -->
+<div id="gamePage">
+    <h2>테트리스</h2>
+    <h3 id="score">점수: 0</h3>
+    <p>A ← | D → | W 회전 | S 아래</p>
+
+    <canvas id="game" width="200" height="400"></canvas>
+</div>
+
+<script>
+function startGame(){
+
+    document.getElementById("startScreen").style.display = "none";
+
+    document.getElementById("gamePage").style.display = "block";
+
+    timer = setInterval(drop, speed);
+
+    speedTimer = setInterval(() => {
+
+        if(speed > 300){
+
+            speed -= 20;
+
+            clearInterval(timer);
+
+            timer = setInterval(drop, speed);
+        }
+
+    }, 20000);
+
+    scoreTimer = setInterval(() => {
+
+        score += 3;
+
+        document.getElementById("score").innerText =
+        "점수: " + score;
+
+    }, 2000);
+
+    draw();
+}
+
+function showInfo(){
+
+    document.getElementById("startScreen").style.display = "none";
+    document.getElementById("infoPage").style.display = "block";
+}
+
+function goBack(){
+
+    document.getElementById("infoPage").style.display = "none";
+    document.getElementById("startScreen").style.display = "flex";
+}
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const BLOCK = 20;
+const COLS = 10;
+const ROWS = 20;
+
+let board = [];
+
+for(let y=0;y<ROWS;y++){
+    board[y] = [];
+    for(let x=0;x<COLS;x++){
+        board[y][x] = 0;
+    }
+}
+
+const shapes = [
+    [[1,1,1,1]],
+    [[1,1],[1,1]],
+    [[1,1,1],[0,1,0]],
+    [[1,1,1],[1,0,0]],
+    [[1,1,1],[0,0,1]],
+    [[1,1,0],[0,1,1]],
+    [[0,1,1],[1,1,0]]
+];
+
+function randomPiece(){
+    return {
+        shape: JSON.parse(JSON.stringify(
+            shapes[Math.floor(Math.random()*shapes.length)]
+        )),
+        x:3,
+        y:0
+    };
+}
+
+let piece = randomPiece();
+
+let score = 0;
+let speed = 700;
+let timer;
+let lockTimer = null;
+
+function drawBlock(x,y,color){
+    ctx.fillStyle = color;
+    ctx.fillRect(x*BLOCK,y*BLOCK,BLOCK,BLOCK);
+
+    ctx.strokeStyle = "#333";
+    ctx.strokeRect(x*BLOCK,y*BLOCK,BLOCK,BLOCK);
+}
+
+function draw(){
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    for(let y=0;y<ROWS;y++){
+        for(let x=0;x<COLS;x++){
+            if(board[y][x]){
+                drawBlock(x,y,"cyan");
+            }
+        }
+    }
+
+    piece.shape.forEach((row,dy)=>{
+        row.forEach((cell,dx)=>{
+            if(cell){
+                drawBlock(piece.x+dx,piece.y+dy,"orange");
+            }
+        });
+    });
+}
+
+function collision(){
+
+    for(let y=0;y<piece.shape.length;y++){
+        for(let x=0;x<piece.shape[y].length;x++){
+
+            if(!piece.shape[y][x]) continue;
+
+            let nx = piece.x + x;
+            let ny = piece.y + y;
+
+            if(
+                nx < 0 ||
+                nx >= COLS ||
+                ny >= ROWS ||
+                (ny >= 0 && board[ny][nx])
+            ){
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+function merge(){
+
+    piece.shape.forEach((row,dy)=>{
+        row.forEach((cell,dx)=>{
+            if(cell){
+                board[piece.y+dy][piece.x+dx] = 1;
+            }
+        });
+    });
+}
+
+function clearLines(){
+
+    for(let y=ROWS-1;y>=0;y--){
+
+        let full = true;
+
+        for(let x=0;x<COLS;x++){
+            if(board[y][x] === 0){
+                full = false;
+                break;
+            }
+        }
+
+        if(full){
+
+            board.splice(y,1);
+            board.unshift(new Array(COLS).fill(0));
+
+            score += 100;
+
+            document.getElementById("score").innerText =
+            "점수: " + score;
+
+            y++;
+        }
+    }
+}
+
+function move(dir){
+
+    piece.x += dir;
+
+    if(collision()){
+        piece.x -= dir;
+    }else{
+        if(lockTimer){
+            clearTimeout(lockTimer);
+            lockTimer = null;
+        }
+    }
+
+    draw();
+}
+
+function rotate(){
+
+    const old = piece.shape;
+
+    const rotated =
+        piece.shape[0].map((_,i)=>
+            piece.shape.map(row=>row[i]).reverse()
+        );
+
+    piece.shape = rotated;
+
+    if(collision()){
+        piece.shape = old;
+    }else{
+        if(lockTimer){
+            clearTimeout(lockTimer);
+            lockTimer = null;
+        }
+    }
+
+    draw();
+}
+
+function drop(){
+
+    piece.y++;
+
+    if(collision()){
+
+        piece.y--;
+
+        if(lockTimer === null){
+
+            lockTimer = setTimeout(() => {
+
+                merge();
+
+                clearLines();
+
+                piece = randomPiece();
+
+                lockTimer = null;
+
+                if(collision()){
+                    alert("게임 오버!\n최종 점수: " + score);
+                    location.reload();
+                }
+
+                draw();
+
+            }, 500); // 0.5초 후 고정
+        }
+
+    }else{
+
+        if(lockTimer){
+            clearTimeout(lockTimer);
+            lockTimer = null;
+        }
+    }
+
+    draw();
+}
+
+window.addEventListener("keydown",(e)=>{
+
+    if(e.code === "KeyA"){
+        move(-1);
+    }
+
+    if(e.code === "KeyD"){
+        move(1);
+    }
+
+    if(e.code === "KeyS"){
+        drop();
+    }
+
+    if(e.code === "KeyW"){
+        rotate();
+    }
+
+});
+
+
+let speedTimer;
+let scoreTimer;
+
+draw();
+</script>
+
+</body>
+</html>
